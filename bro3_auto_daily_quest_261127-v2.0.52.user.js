@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name		bro3_auto_daily_quest 261127-v2.0.52
+// @name		bro3_auto_daily_quest 261129-v2.0.55
 // @namespace	https://gist.github.com/RAPT21/
-// @description	ブラウザ三国志 繰り返しクエスト自動化 261127-v2.0.52
+// @description	ブラウザ三国志 繰り返しクエスト自動化 261129-v2.0.55
 // @include		http://*.3gokushi.jp/village.php*
 // @include		https://*.3gokushi.jp/village.php*
 // @include		http://*.3gokushi.jp/quest/*
@@ -16,7 +16,7 @@
 // @grant		GM_getValue
 // @grant		GM_setValue
 // @author		RAPT
-// @version	261127-v2.0.52
+// @version	261129-v2.0.55
 // @noframes
 // ==/UserScript==
 if (location.pathname === '/card/tab_edit.php') { (() => { 'use strict';
@@ -174,18 +174,18 @@ if (location.pathname === '/card/tab_edit.php') { (() => { 'use strict';
       } catch (error) { layout('ラベル名一括管理', error.message); action(bar(), '閉じる', () => dialog.close()); } });
     if (sessionStorage.getItem(pendingKey)) launch.textContent = 'ラベル名一括管理・保存結果を確認';
   })(); } else { runAutoDailyQuestScript(); }
-function runAutoDailyQuestScript() { var VERSION = "261127-v2.0.52"; 	
+function runAutoDailyQuestScript() { var VERSION = "261129-v2.0.55";
 jQuery.noConflict(); q$ = jQuery;
 // 自動デュエル部分は5zen氏のコードを取り込み。
-var g_options = {}; var OPT_FAME_ONLY = 'fameOnly';  var OPT_QUEST_01	= 'dqu01';  var OPT_QUEST_02	= 'dqu02';  var OPT_RECEIVE_01	= 'dre01';  var OPT_RECEIVE_02	= 'dre02';  var OPT_RECEIVE_03	= 'dre03';  var OPT_FEATURE_02	= 'dfe02';  var OPT_FEATURE_03	= 'dfe03';  var OPT_FEATURE_04	= 'dfe04';  var OPT_FEATURE_05	= 'dfe05';  var OPT_FEATURE_06	= 'dfe06';  var OPT_FEATURE_07	= 'dfe07'; 
+var g_options = {}; var OPT_FAME_ONLY = 'fameOnly';  var OPT_QUEST_01	= 'dqu01';  var OPT_QUEST_02	= 'dqu02';  var OPT_RECEIVE_01	= 'dre01';  var OPT_RECEIVE_02	= 'dre02';  var OPT_RECEIVE_03	= 'dre03';  var OPT_FEATURE_02	= 'dfe02';  var OPT_FEATURE_03	= 'dfe03';  var OPT_FEATURE_04	= 'dfe04';  var OPT_FEATURE_05	= 'dfe05';  var OPT_FEATURE_06	= 'dfe06';  var OPT_FEATURE_07	= 'dfe07';
 var HOST		= location.hostname; var SERVER		= HOST.split('.')[0]+'> '; var SERVER_BASE = location.origin;
 var PGNAME		= "_bro3_auto_daily_quest_20150607_"; var SERVER_NAME = location.hostname.match(/^(.*)\.3gokushi/)[1];
-var SAVENAME = SERVER_NAME + "_bro3_auto_daily_quest_20230701_"; var ID_DONATE	= 254; var ID_DUEL		= 255; 
-var ID_SHOGATSU = 2114; var DONATE_SHOGATSU_RICE = 0; var ID_TRAINING_TICKET			= 11101; 
-var ID_TRAINING_COMPOSE			= 11201; var ID_TRAINING_LAN				= 11301; var ID_TRAINING_CAPTURE			= 11401; 
-var ID_TRAINING_BARBARIANS_1ST	= 11501; var ID_TRAINING_DUEL			= 11601; var ID_TRAINING_SKILL1			= 13111; 
-var ID_TRAINING_SKILL2			= 13211; var ID_TRAINING_FRENDLY			= 13301; var ID_TRAINING_EXTERM			= 13401; 
-var ID_TRAINING_BARBARIANS_2ND	= 13501; var ID_TRAINING_VICEROY			= 13601; 
+var SAVENAME = SERVER_NAME + "_bro3_auto_daily_quest_20230701_"; var ID_DONATE	= 254; var ID_DUEL		= 255;
+var ID_SHOGATSU = 2114; var DONATE_SHOGATSU_RICE = 0; var ID_TRAINING_TICKET			= 11101;
+var ID_TRAINING_COMPOSE			= 11201; var ID_TRAINING_LAN				= 11301; var ID_TRAINING_CAPTURE			= 11401;
+var ID_TRAINING_BARBARIANS_1ST	= 11501; var ID_TRAINING_DUEL			= 11601; var ID_TRAINING_SKILL1			= 13111;
+var ID_TRAINING_SKILL2			= 13211; var ID_TRAINING_FRENDLY			= 13301; var ID_TRAINING_EXTERM			= 13401;
+var ID_TRAINING_BARBARIANS_2ND	= 13501; var ID_TRAINING_VICEROY			= 13601;
 function xpath(query,targetDoc) {
 	return (targetDoc.ownerDocument || targetDoc).evaluate(query, targetDoc, null, XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE, null);
 }
@@ -308,7 +308,7 @@ async function refreshYorozuCount() { if (dailyPageStopped || dailyRunStarted ||
 	try { var html = await dailyAjax({ url: yorozuPath, dataType: 'html', cache: false, timeout: 15000 });
 		if (!dailyPageStopped && !dailyRunStarted) { updateYorozuCount(readYorozuCount(parseDailyHtml(html), null)); }
 	} catch (error) { if (!dailyPageStopped) dailyLog('ヨロズダスの残り回数表示を取得できませんでした'); } }
-function yorozuStatus(message) { var node = document.getElementById("daily-yorozu-status"); if (!node) { node = document.createElement("div"); node.id = "daily-yorozu-status"; node.style.cssText = "color:white;background:#333;padding:3px"; (document.getElementById("Auto_Daily_Quest")?.parentElement || document.body).appendChild(node); } node.textContent = "ヨロズ v2.0.52：" + message; dailyLog(node.textContent); }
+function yorozuStatus(message) { var node = document.getElementById("daily-yorozu-status"); if (!node) { node = document.createElement("div"); node.id = "daily-yorozu-status"; node.style.cssText = "color:white;background:#333;padding:3px"; (document.getElementById("Auto_Daily_Quest")?.parentElement || document.body).appendChild(node); } node.textContent = "ヨロズ v2.0.55：" + message; dailyLog(node.textContent); }
 var yorozuTask = null, yorozuTimer = null, yorozuRequested = false;
 function yorozudas(callback) { if (!yorozuTask) clearTimeout(yorozuTimer); yorozuStatus(dailyPageStopped ? "画面移動により停止中" : "実行要求");
  if (yorozuTask) { yorozuRequested = true; return yorozuTask.then(function(done) { if (done && !dailyPageStopped && callback) callback(); }); }
@@ -387,17 +387,17 @@ function receiveLoginBonus()
 var pendingQuestRewards = new Map(); async function receiveRewardsImpl(check, path, callback) { var received = false;
  async function read(url, options) { return parseDailyHtml(await dailyAjax(Object.assign({url: url, dataType: "html", cache: false, timeout: 15000}, options))); }
  try { for (var count = 0; count < 20 && !dailyPageStopped; count++) {
-  var page = await read(path); if (dailyPageStopped) return; var table = page.querySelector("table[summary=報酬]");
-  var signature = page.textContent; if (pendingQuestRewards.has(path)) { if (pendingQuestRewards.get(path) === signature) { dailyLog("報酬の反映待ち。次回に再確認"); break; } pendingQuestRewards.delete(path); received = true; }
+  var page = await read(check); if (dailyPageStopped) return; var table = page.querySelector("table[summary=報酬]");
+  var signature = (page.querySelector("#gray02Wrapper") || table || page).textContent; if (pendingQuestRewards.has(path)) { if (pendingQuestRewards.get(path) === signature) { dailyLog("報酬の反映待ち。次回に再確認"); break; } pendingQuestRewards.delete(path); received = true; }
   if (!table || !fameRewardButtons(page, false).length) break;
-  if (!g_options[OPT_RECEIVE_02] && /木材|石|鉄|食料/.test(table.textContent)) break;
-  pendingQuestRewards.set(path, signature); var sent = await claimFameRewardInBackground("/quest/index.php", read, path);
+  if (!g_options[OPT_RECEIVE_02] && /木材|石|鉄|食料|食糧/.test(table.textContent.replace(/(?:木|石|鉄|食糧|食料)(?:材)?資源[^\n]*?UP[^\n]*/g, ""))) break;
+  pendingQuestRewards.set(path, signature); var sent = await claimFameRewardInBackground("/quest/index.php", read, check, page);
   if (!sent) { pendingQuestRewards.delete(path); throw new Error("報酬ボタンの送信先を取得できません"); }
   dailyLog("報酬の受領要求を送信。反映を確認中"); await new Promise(function(resolve) { setTimeout(resolve, 1000); });
  } } catch(error) { if (!dailyPageStopped) dailyLog("報酬確認エラー：" + (error.message || error.status)); }
  if (!dailyPageStopped) callback(received); }
 function receiveRewards(onComplete) { var receive = function() { if (g_options[OPT_RECEIVE_03]) moveFromInbox(); };
-	var check1 = '/quest/index.php?list=1&p=1&mode=0&selected_tab=7'; var path1 = '/quest/index.php?c=1';
+	var check1 = '/quest/index.php?quest_type=0'; var path1 = '/quest/index.php?c=1';
 	var check2 = '/quest/index.php?quest_type=2'; var path2 = '/quest/index.php?c=1&quest_type=2';
 	receiveRewardsImpl(check1, path1, function(it1) { receiveRewardsImpl(check2, path2, function(it2) {
 			var received = it1 || it2; if (typeof onComplete === "function") onComplete();
@@ -546,7 +546,7 @@ function acceptTrainingQuest(callback) {
 	var url2 = '/quest/index.php?list=1&mode=2&action=apply_condition&disp_mode=0&scroll_pos=0&quest_type=2&selected_tab=3&sort_1st_item=&sort_1st_order=asc&filter_category=-1&p=1';
 	var url3 = '/quest/index.php?list=1&mode=2&action=apply_condition&disp_mode=0&scroll_pos=0&quest_type=2&selected_tab=4&sort_1st_item=&sort_1st_order=asc&filter_category=-1&p=1';
 	getTrainingList(url1, function(s1, a1) { getTrainingList(url2, function(s2, a2) {
-			getTrainingList(url3, function(s3, a3) { var stay = s1.concat(s3.reverse()); 
+			getTrainingList(url3, function(s3, a3) { var stay = s1.concat(s3.reverse());
 				var in_accept = a1.concat(a2).concat(a3); var canAcceptCount = 10 - in_accept.length;
 				if (canAcceptCount <= 0) { if (callback) { callback(); }
 					return; }
@@ -585,20 +585,20 @@ function isFameRewardTable(table) { return Array.from(table.rows).some(function(
 					(cell.textContent.trim() === '名声' || cell.querySelector('img[alt="名声"]')) &&
 					/^\d+$/.test(cells[index + 1].textContent.trim().normalize('NFKC'))); }); }); }
 function fameRewardButtons(root, visible) {
-	return Array.from(root.querySelectorAll('a, button, [role="button"], input[type="submit"], input[type="button"], input[type="image"]'))
+	var matches = Array.from(root.querySelectorAll('a, button, [role="button"], input[type="submit"], input[type="button"], input[type="image"]'))
 		.filter(function(button) { if (button.disabled || button.getAttribute('aria-disabled') === 'true' ||
 				(visible && !button.getClientRects().length)) return false;
 			var labels = [button.textContent, button.value, button.getAttribute('alt'), button.getAttribute('aria-label'), button.title];
 			button.querySelectorAll('img').forEach(function(image) { labels.push(image.alt, image.title); });
 			return labels.some(function(label) { return label && normalizeFameQuestName(label) === '報酬を受け取る'; });
-		}).filter(function(button, _, matches) {
+		}); return matches.filter(function(button) {
 			return !matches.some(function(other) { return button !== other && button.contains(other); });
 		}); }
 function rememberFameCity() { if (location.pathname === '/village.php') {
 		sessionStorage.setItem('bro3_fame_return_city', location.href); } }
-async function claimFameRewardInBackground(path, read, ordinaryRewardUrl) {
-	var rewardUrl = new URL(ordinaryRewardUrl || path + '?c=1&quest_type=0', location.origin);
-	var page = await read(rewardUrl.href);
+async function claimFameRewardInBackground(path, read, ordinaryRewardUrl, initialPage) {
+	var rewardUrl = new URL(ordinaryRewardUrl || path + '?quest_type=0', location.origin);
+	var page = initialPage || await read(rewardUrl.href);
 	if (dailyPageStopped) return false;
 	var tables = Array.from(page.querySelectorAll('table')).filter(function(table) { return isFameRewardTable(table); });
 	var buttons = fameRewardButtons(page, false);
@@ -725,7 +725,7 @@ function addOpenSettingLink() { var openLink = d.createElement("a"); openLink.id
 	var sidebar_list = xpath('//*[@class="sideBox"]', d);
 	if (sidebar_list.snapshotLength) { sidebar_list.snapshotItem(0).appendChild(openLink); } }
 function openSettingBox() { closeSettingBox(); loadSettings();
-	var COLOR_FRAME = "#333333"; var COLOR_BASE	= "#654634"; var COLOR_TITLE = "#FFCC00"; var COLOR_BACK	= "#FFF2BB";	
+	var COLOR_FRAME = "#333333"; var COLOR_BASE	= "#654634"; var COLOR_TITLE = "#FFCC00"; var COLOR_BACK	= "#FFF2BB";
 	var FONTSTYLE = "bold 10px 'ＭＳ ゴシック'"; var popupLeft = getVALUE("popup_left", 150);
 	var popupTop  = getVALUE("popup_top", 150);
 	if (popupLeft < 0) popupLeft = 0;
@@ -805,7 +805,7 @@ function openSettingBox() { closeSettingBox(); loadSettings();
 	tr200.appendChild(td200);
 	ADContainer.appendChild(Setting_Box);
 	var ButtonBox = d.createElement("div");
-		ButtonBox.style.border ="solid 0px";	
+		ButtonBox.style.border ="solid 0px";
 		ButtonBox.style.margin = "2px";
 		ButtonBox.style.padding = "0px";
 	ADContainer.appendChild(ButtonBox);
@@ -844,17 +844,17 @@ function openSettingBox() { closeSettingBox(); loadSettings();
 function closeSettingBox() { q$('#ADContainer').remove(); }
 function getDefaultOptions() { var settings = {};
 	settings[OPT_FAME_ONLY] = false;
-	settings[OPT_QUEST_01]		= true; 
-	settings[OPT_QUEST_02]		= true; 
-	settings[OPT_RECEIVE_01]	= true; 
-	settings[OPT_RECEIVE_02]	= true; 
-	settings[OPT_RECEIVE_03]	= true; 
-	settings[OPT_FEATURE_02]	= true; 
-	settings[OPT_FEATURE_03]	= true; 
-	settings[OPT_FEATURE_04]	= true; 
-	settings[OPT_FEATURE_05]	= true; 
-	settings[OPT_FEATURE_06]	= false; 
-	settings[OPT_FEATURE_07]	= true; 
+	settings[OPT_QUEST_01]		= true;
+	settings[OPT_QUEST_02]		= true;
+	settings[OPT_RECEIVE_01]	= true;
+	settings[OPT_RECEIVE_02]	= true;
+	settings[OPT_RECEIVE_03]	= true;
+	settings[OPT_FEATURE_02]	= true;
+	settings[OPT_FEATURE_03]	= true;
+	settings[OPT_FEATURE_04]	= true;
+	settings[OPT_FEATURE_05]	= true;
+	settings[OPT_FEATURE_06]	= false;
+	settings[OPT_FEATURE_07]	= true;
 	return settings; }
 function acceptedFameQuestIds(page) {
 	return Array.from(page.querySelectorAll('#questB3_table tr')).flatMap(function(row) {
@@ -952,12 +952,12 @@ function loadSettings() { var obj = GM_getValue(SAVENAME + '_options', null);
 function migrateSettings(options) { var src = getVALUE("", "");
 	if (src !== "") { var Temp1= src.split(DELIMIT1);
 		var Temp = Temp1[0].split(DELIMIT2);
-		options[OPT_QUEST_01]		= forIntAsBool(Temp[0]); 
-		options[OPT_QUEST_02]		= forIntAsBool(Temp[1]); 
-		options[OPT_RECEIVE_01]		= forIntAsBool(Temp[3]); 
-		options[OPT_RECEIVE_02]		= forIntAsBool(Temp[4]); 
-		options[OPT_RECEIVE_03]		= forIntAsBool(Temp[5]); 
-		options[OPT_FEATURE_02]		= forIntAsBool(Temp[7]); 
+		options[OPT_QUEST_01]		= forIntAsBool(Temp[0]);
+		options[OPT_QUEST_02]		= forIntAsBool(Temp[1]);
+		options[OPT_RECEIVE_01]		= forIntAsBool(Temp[3]);
+		options[OPT_RECEIVE_02]		= forIntAsBool(Temp[4]);
+		options[OPT_RECEIVE_03]		= forIntAsBool(Temp[5]);
+		options[OPT_FEATURE_02]		= forIntAsBool(Temp[7]);
 		if (Temp.length > 8) { options[OPT_FEATURE_03] = forIntAsBool(Temp[8]); }
 		if (Temp.length > 9) { options[OPT_FEATURE_04] = forIntAsBool(Temp[9]); }
 		if (Temp.length > 10) { options[OPT_FEATURE_05] = forIntAsBool(Temp[10]); } }

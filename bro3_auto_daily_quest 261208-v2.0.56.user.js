@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name		bro3_auto_daily_quest 261129-v2.0.55
+// @name		bro3_auto_daily_quest 261208-v2.0.56
 // @namespace	https://gist.github.com/RAPT21/
-// @description	ブラウザ三国志 繰り返しクエスト自動化 261129-v2.0.55
+// @description	ブラウザ三国志 繰り返しクエスト自動化 261208-v2.0.56
 // @include		http://*.3gokushi.jp/village.php*
 // @include		https://*.3gokushi.jp/village.php*
 // @include		http://*.3gokushi.jp/quest/*
@@ -16,7 +16,7 @@
 // @grant		GM_getValue
 // @grant		GM_setValue
 // @author		RAPT
-// @version	261129-v2.0.55
+// @version	261208-v2.0.56
 // @noframes
 // ==/UserScript==
 if (location.pathname === '/card/tab_edit.php') { (() => { 'use strict';
@@ -74,8 +74,11 @@ if (location.pathname === '/card/tab_edit.php') { (() => { 'use strict';
       parent?.append(node);
       return node; }
     let original; let startupError; try { original = page(); } catch (error) { startupError = error.message; }
-    const host = el('div', undefined, document.body);
-    host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483000';
+    const host = el('div');
+    host.style.cssText = 'display:block;margin:8px 0;text-align:left';
+    const placement = original?.table || document.getElementById('container');
+    if (placement?.parentNode) placement.before(host);
+    else document.body.prepend(host);
     const root = host.attachShadow({ mode: 'open' });
     el('style', [ ':host {font:14px/1.5 system-ui,sans-serif;color:#18293a}', 'button,input,select {font:inherit}',
       'button {padding:5px 9px;border:1px solid #8397ad;border-radius:5px;background:#f3f7fa;color:inherit;cursor:pointer}',
@@ -174,7 +177,7 @@ if (location.pathname === '/card/tab_edit.php') { (() => { 'use strict';
       } catch (error) { layout('ラベル名一括管理', error.message); action(bar(), '閉じる', () => dialog.close()); } });
     if (sessionStorage.getItem(pendingKey)) launch.textContent = 'ラベル名一括管理・保存結果を確認';
   })(); } else { runAutoDailyQuestScript(); }
-function runAutoDailyQuestScript() { var VERSION = "261129-v2.0.55";
+function runAutoDailyQuestScript() { var VERSION = "261208-v2.0.56";
 jQuery.noConflict(); q$ = jQuery;
 // 自動デュエル部分は5zen氏のコードを取り込み。
 var g_options = {}; var OPT_FAME_ONLY = 'fameOnly';  var OPT_QUEST_01	= 'dqu01';  var OPT_QUEST_02	= 'dqu02';  var OPT_RECEIVE_01	= 'dre01';  var OPT_RECEIVE_02	= 'dre02';  var OPT_RECEIVE_03	= 'dre03';  var OPT_FEATURE_02	= 'dfe02';  var OPT_FEATURE_03	= 'dfe03';  var OPT_FEATURE_04	= 'dfe04';  var OPT_FEATURE_05	= 'dfe05';  var OPT_FEATURE_06	= 'dfe06';  var OPT_FEATURE_07	= 'dfe07';
@@ -308,7 +311,7 @@ async function refreshYorozuCount() { if (dailyPageStopped || dailyRunStarted ||
 	try { var html = await dailyAjax({ url: yorozuPath, dataType: 'html', cache: false, timeout: 15000 });
 		if (!dailyPageStopped && !dailyRunStarted) { updateYorozuCount(readYorozuCount(parseDailyHtml(html), null)); }
 	} catch (error) { if (!dailyPageStopped) dailyLog('ヨロズダスの残り回数表示を取得できませんでした'); } }
-function yorozuStatus(message) { var node = document.getElementById("daily-yorozu-status"); if (!node) { node = document.createElement("div"); node.id = "daily-yorozu-status"; node.style.cssText = "color:white;background:#333;padding:3px"; (document.getElementById("Auto_Daily_Quest")?.parentElement || document.body).appendChild(node); } node.textContent = "ヨロズ v2.0.55：" + message; dailyLog(node.textContent); }
+function yorozuStatus(message) { var node = document.getElementById("daily-yorozu-status"); if (!node) { node = document.createElement("div"); node.id = "daily-yorozu-status"; node.style.cssText = "color:white;background:#333;padding:3px"; (document.getElementById("Auto_Daily_Quest")?.parentElement || document.body).appendChild(node); } node.textContent = "ヨロズ v2.0.56：" + message; dailyLog(node.textContent); }
 var yorozuTask = null, yorozuTimer = null, yorozuRequested = false;
 function yorozudas(callback) { if (!yorozuTask) clearTimeout(yorozuTimer); yorozuStatus(dailyPageStopped ? "画面移動により停止中" : "実行要求");
  if (yorozuTask) { yorozuRequested = true; return yorozuTask.then(function(done) { if (done && !dailyPageStopped && callback) callback(); }); }
@@ -554,7 +557,8 @@ function acceptTrainingQuest(callback) {
 				for (var i = 0; i < quest_list.length; i++){
 					httpGET(`/quest/index.php?action=take_quest&id=${quest_list[i]}`,function(x){ count++;
 						if (count == quest_list.length) { if (callback) { callback(); } } }); } }); }); }); }
-function confirmFameCoordinates() { if (!isFameQuestDetail(new URL(location.href), location.origin)) return;
+function confirmFameCoordinates() { if (dailyPageStopped || !g_options[OPT_FAME_ONLY] ||
+	!isFameQuestDetail(new URL(location.href), location.origin)) return;
 	var heading = normalizeFameQuestName(document.body.textContent); var ruler = heading.includes(fameQuestOrder[0]);
 	var npc = heading.includes(fameQuestOrder[1]);
 	if (ruler === npc) return;
@@ -570,6 +574,14 @@ function confirmFameCoordinates() { if (!isFameQuestDetail(new URL(location.href
 	}).filter(Boolean);
 	if (choices.length !== 1) return;
 	var choice = choices[0]; var checks = 0;
+	if (choice.fields.some(function(field) { return field.readOnly; })) return;
+	choice.fields.forEach(function(field) {
+		field.value = expected;
+		field.dispatchEvent(new window.Event('input', { bubbles: true }));
+		field.dispatchEvent(new window.Event('change', { bubbles: true }));
+	});
+	dailyLog('名声クエストの座標を自動入力：' + (ruler ? fameQuestOrder[0] : fameQuestOrder[1]) +
+		' X=' + expected + ' Y=' + expected);
 	function check() { if (dailyPageStopped || !g_options[OPT_FAME_ONLY]) return;
 		if (choice.button.isConnected && !choice.button.disabled && choice.fields.every(function(field) {
 			return field.value.trim() === expected;

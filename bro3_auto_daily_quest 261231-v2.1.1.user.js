@@ -1,24 +1,222 @@
+
 // ==UserScript==
-// @name		bro3_auto_daily_quest 261208-v2.0.56
-// @namespace	https://gist.github.com/RAPT21/
-// @description	ブラウザ三国志 繰り返しクエスト自動化 261208-v2.0.56
-// @include		http://*.3gokushi.jp/village.php*
-// @include		https://*.3gokushi.jp/village.php*
-// @include		http://*.3gokushi.jp/quest/*
-// @include		https://*.3gokushi.jp/quest/*
-// @match		http://*.3gokushi.jp/card/tab_edit.php*
-// @match		https://*.3gokushi.jp/card/tab_edit.php*
-// @exclude		http://*.3gokushi.jp/maintenance*
-// @exclude		https://*.3gokushi.jp/maintenance*
-// @require		https://ajax.googleapis.com/ajax/libs/jquery/3.2.1/jquery.min.js
-// @connect		3gokushi.jp
-// @grant		GM_xmlhttpRequest
-// @grant		GM_getValue
-// @grant		GM_setValue
-// @author		RAPT
-// @version	261208-v2.0.56
-// @noframes
+// @name         bro3_auto_daily_quest 共用版
+// @namespace    https://gist.github.com/RAPT21/
+// @version      261231-v2.1.1
+// @description  ブラウザ三国志 繰り返しクエスト自動化（公式・Y鯖共用） 261231-v2.1.1
+// @author       RAPT
+// @match        *://*.3gokushi.jp/village.php*
+// @match        *://*.3gokushi.jp/quest/*
+// @match        *://*.3gokushi.jp/card/tab_edit.php*
+// @match        *://*.mbga-platform.jp/*
+// @exclude      http://*.3gokushi.jp/maintenance*
+// @exclude      https://*.3gokushi.jp/maintenance*
+// @require      https://ajax.googleapis.com/ajax/libs/jquery/3.2.1/jquery.min.js
+// @connect      3gokushi.jp
+// @connect      mbga-platform.jp
+// @grant        unsafeWindow
+// @grant        GM_xmlhttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_registerMenuCommand
 // ==/UserScript==
+// 統合元：公式 261208-v2.0.56 / Y鯖 261207-v2.0.62
+// 公式はトップ画面のみで起動。Y鯖はmainframe・署名付き通信を使用。
+
+(function () {
+    var UNIFIED_VERSION = "261231-v2.1.1";
+    var hostWindow = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
+    // 手動確認専用。ゲームに通信せず、起動中の文書だけを見る。
+    function checkStartup() {
+        var result = ['自動デイリークエ ' + UNIFIED_VERSION, 'Tampermonkey：読み込み済み'];
+        try {
+            var y = /(^|\.)mbga-platform\.jp$/i.test(window.location.hostname);
+            var frame = y && document.getElementById('mainframe');
+            var doc = frame ? frame.contentDocument : document;
+            var win = frame ? frame.contentWindow : hostWindow;
+            result.push(y ? 'Y鯖' + (frame ? '（mainframe）' : '（直接）') : '公式鯖' + (window.top === window.self ? '（親画面）' : '（フレーム内）'));
+            result.push('jQuery：' + (typeof scriptJQuery === 'function' ? 'あり' : 'なし'));
+            if (!doc) { result.push('ゲーム画面：未取得'); }
+            else {
+                var loc = y ? (typeof win.getLocation === 'function' && win.getLocation()) : window.location;
+                result.push('ページ：' + (loc && loc.pathname || '未取得'));
+                if (y) {
+                    result.push('ゲーム枠：' + (doc.getElementById('container') ? 'あり' : 'なし'));
+                    result.push('Y鯖の通信機能：' + (typeof win.loadPage === 'function' &&
+                        win.j11$ && typeof win.j11$.ajax === 'function' ? 'あり' : '未取得'));
+                    if (doc.documentElement.hasAttribute('data-auto-daily-y-error')) result.push('Y鯖の初期化エラーあり');
+                }
+                result.push('サイドバー：' + (doc.querySelector('[class="sideBox"]') ? '一致' : doc.querySelector('.sideBox') ? '複数クラス' : 'なし'));
+                result.push('設定リンク：' + (doc.getElementById('Auto_Daily_Quest') ? 'あり' : 'なし'));
+            }
+        } catch (_) { result.push('画面情報を取得できません'); }
+        window.alert(result.join('\n'));
+    }
+    if (typeof GM_registerMenuCommand === 'function') {
+        try { GM_registerMenuCommand('デイリー起動確認 v2.1.1', checkStartup); }
+        catch (_) { /* メニュー未対応でも通常の起動を続ける */ }
+    }
+    var scriptJQuery = jQuery;
+    var started = new WeakSet();
+    function installY() {
+        try {
+            var frame = document.getElementById('mainframe');
+            var gameWindow = frame ? frame.contentWindow : hostWindow;
+            var gameDocument = frame ? frame.contentDocument : document;
+            if (!gameDocument || gameDocument.readyState === 'loading' ||
+                !gameDocument.getElementById('container') || started.has(gameDocument) ||
+                typeof gameWindow.getLocation !== 'function' || typeof gameWindow.loadPage !== 'function' ||
+                !gameWindow.j11$ || !gameWindow.j11$.ajax) return;
+            var url = new URL(gameWindow.getLocation().href);
+            if (!/^[^.]+\.3gokushi\.jp$/i.test(url.hostname) ||
+                !(url.pathname === '/village.php' || url.pathname.startsWith('/quest/') ||
+                  url.pathname === '/card/tab_edit.php')) return;
+            var marker = 'data-auto-daily-y-started';
+            if (gameDocument.documentElement.hasAttribute(marker)) return;
+            started.add(gameDocument);
+            gameDocument.documentElement.setAttribute(marker, UNIFIED_VERSION);
+            var active = true, timers = new Set(), requests = new Set();
+            function alive() {
+                return active && gameWindow.document === gameDocument &&
+                    (!frame || (frame.isConnected && frame.contentDocument === gameDocument));
+            }
+            function clearTimer(id) { window.clearTimeout(id); window.clearInterval(id); timers.delete(id); }
+            function stop() {
+                if (!active) return;
+                active = false; timers.forEach(clearTimer);
+                Array.from(requests).forEach(function (r) { r.abort(); });
+            }
+            function timer(repeat, callback, delay) {
+                var args = Array.prototype.slice.call(arguments, 3);
+                var id = window[repeat ? 'setInterval' : 'setTimeout'](function () {
+                    if (!repeat) timers.delete(id);
+                    if (alive()) callback.apply(gameWindow, args); else stop();
+                }, delay);
+                timers.add(id); return id;
+            }
+            gameWindow.addEventListener('pagehide', stop, {once:true});
+            var guard = window.setInterval(function () {
+                if (!alive()) { stop(); window.clearInterval(guard); }
+            }, 500);
+            function scopedJQuery(selector, context) {
+                return scriptJQuery(selector, context === undefined && typeof selector === 'string' ? gameDocument : context);
+            }
+            Object.keys(scriptJQuery).forEach(function (key) { scopedJQuery[key] = scriptJQuery[key]; });
+            scopedJQuery.fn = scriptJQuery.fn;
+            scopedJQuery.ajax = function (options) {
+                var config = Object.assign({}, options), deferred = scriptJQuery.Deferred();
+                var request = deferred.promise(), settled = false, timeout;
+                request.status = 0;
+                function reject(reason) {
+                    if (settled) return;
+                    settled = true; window.clearTimeout(timeout); requests.delete(request);
+                    deferred.reject(request, reason);
+                }
+                request.abort = function () { reject('abort'); };
+                if (!alive()) { request.abort(); return request; }
+                requests.add(request);
+                timeout = window.setTimeout(function () { reject('timeout'); }, config.timeout || 15000);
+                delete config.xhr;
+                config.url = new URL(config.url, gameWindow.getLocation().href).href;
+                config.dataType = config.dataType || 'text';
+                config.success = function (result) {
+                    if (settled) return;
+                    if (!alive()) { request.abort(); return; }
+                    settled = true; window.clearTimeout(timeout); requests.delete(request);
+                    request.status = 200; deferred.resolve(result, 'success', request);
+                };
+                config.error = function () { reject('error'); };
+                try { gameWindow.j11$.ajax(config); } catch (error) { reject('error'); console.error('[自動デイリーY] 通信失敗', error); }
+                return request;
+            };
+            var gameLocation = {};
+            ['href','origin','protocol','host','hostname','port','pathname','search','hash'].forEach(function (key) {
+                Object.defineProperty(gameLocation, key, {get:function () { return gameWindow.getLocation()[key]; }});
+            });
+            gameLocation.assign = function (target) { if (alive()) gameWindow.loadPage(new URL(target, gameWindow.getLocation().href).href); };
+            function signedGET(options) {
+                var request = scopedJQuery.ajax({url:options.url, method:'GET', timeout:options.timeout});
+                request.done(function (html) { options.onload({status:request.status, responseText:html, finalUrl:options.url}); });
+                request.fail(function (_, reason) {
+                    var callback = reason === 'abort' ? options.onabort : reason === 'timeout' ? options.ontimeout : options.onerror;
+                    if (callback) callback();
+                });
+                return request;
+            }
+            async function signedCancellationFrame(url, signal) {
+                if (typeof hostWindow.displayURL !== 'function') throw new Error('Y鯖の画面読み込み機能を取得できません');
+                var holder = gameDocument.createElement('div');
+                holder.style.cssText = 'position:absolute;top:80px;left:16px;width:90%;height:700px;z-index:2147483647;background:white;border:2px solid #333';
+                var initial = gameDocument.createElement('iframe');
+                initial.title = '名声クエスト解除'; initial.style.cssText = 'width:100%;height:100%;border:0';
+                holder.appendChild(initial); gameDocument.body.appendChild(holder);
+                try {
+                    // displayURLはiframeを複製してsrcdocを設定するため、置換後のフレームを待つ。
+                    hostWindow.displayURL(new URL(url, gameWindow.getLocation().href).href, initial);
+                    var deadline = Date.now() + 15000;
+                    while (alive() && !signal.aborted && Date.now() < deadline) {
+                        var current = holder.querySelector('iframe');
+                        var currentDocument = current && current.contentDocument;
+                        if (currentDocument && currentDocument.readyState === 'complete' &&
+                            currentDocument.querySelector('#questB3_table') &&
+                            typeof current.contentWindow.getLocation === 'function') {
+                            return { contentDocument: currentDocument, remove: function () { holder.remove(); } };
+                        }
+                        await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
+                    }
+                    throw new Error(signal.aborted || !alive() ? '画面移動により解除を中止しました' : '解除用のクエスト一覧が読み込まれませんでした');
+                } catch (error) { holder.remove(); throw error; }
+            }
+            try {
+                runInGame(gameWindow, gameDocument, gameLocation, scopedJQuery, signedGET,
+                    timer.bind(null,false), timer.bind(null,true), clearTimer, clearTimer,
+                    gameWindow.sessionStorage, signedCancellationFrame, true);
+                console.info('[自動デイリーY] 起動 ' + UNIFIED_VERSION + ' ' + url.pathname);
+            } catch (error) {
+                stop(); gameDocument.documentElement.setAttribute('data-auto-daily-y-error', error.message);
+                console.error('[自動デイリーY] 初期化失敗', error);
+            }
+        } catch (error) { console.warn('[自動デイリーY] フレーム確認失敗', error); }
+    }
+    // 公式鯖専用：通常の同一オリジンiframe。Y鯖は上記displayURL経由。
+    function officialCancellationFrame(url, signal) {
+        return new Promise(function (resolve, reject) {
+            if (signal.aborted) { reject(new Error('解除を中止しました')); return; }
+            var frame = document.createElement('iframe');
+            frame.title = '名声クエスト解除';
+            frame.style.cssText = 'position:fixed;inset:8vh 5vw;width:90vw;height:84vh;z-index:2147483647;background:white;border:2px solid #333';
+            var timeout = window.setTimeout(function () { fail('解除用のクエスト一覧が読み込まれませんでした'); }, 15000);
+            function cleanup() {
+                window.clearTimeout(timeout);
+                signal.removeEventListener('abort', abort);
+                frame.removeEventListener('load', loaded);
+            }
+            function fail(message) { cleanup(); frame.remove(); reject(new Error(message)); }
+            function abort() { fail('解除を中止しました'); }
+            function loaded() { cleanup(); resolve(frame); }
+            frame.addEventListener('load', loaded, {once:true});
+            signal.addEventListener('abort', abort, {once:true});
+            frame.src = url;
+            document.body.appendChild(frame);
+        });
+    }
+    // 実際のホストで一度だけ振り分け。公式側の解除用iframeでは起動させない。
+    if (/(^|\.)mbga-platform\.jp$/i.test(window.location.hostname)) {
+        installY(); window.setInterval(installY, 500);
+    } else if (/^[^.]+\.3gokushi\.jp$/i.test(window.location.hostname) &&
+        window.top === window.self &&
+        (window.location.pathname === '/village.php' ||
+         window.location.pathname.startsWith('/quest/') ||
+         window.location.pathname === '/card/tab_edit.php')) {
+        scriptJQuery.noConflict();
+        runInGame(window, document, window.location, scriptJQuery, GM_xmlhttpRequest,
+            window.setTimeout.bind(window), window.setInterval.bind(window),
+            window.clearTimeout.bind(window), window.clearInterval.bind(window),
+            window.sessionStorage, officialCancellationFrame, false);
+    }
+    // 以下は両環境共用の処理。
+    function runInGame(window, document, location, jQuery, GM_xmlhttpRequest,
+        setTimeout, setInterval, clearTimeout, clearInterval, sessionStorage, loadCancellationFrame, isY) {
 if (location.pathname === '/card/tab_edit.php') { (() => { 'use strict';
     if (location.pathname !== '/card/tab_edit.php') return;
     const world = location.hostname; const profileKey = 'b3-label-manager:profile-v1';
@@ -173,16 +371,24 @@ if (location.pathname === '/card/tab_edit.php') { (() => { 'use strict';
         button.disabled = true;
         for (const row of changes) live.get(row.slot).input.value = row.name;
         dialog.close(); launch.textContent = 'ラベル名一括管理・保存結果を確認'; current.button.click(); }, true); }
-    launch.addEventListener('click', () => { dialog.showModal(); try { render();
+    launch.addEventListener('click', () => {
+      if (isY) {
+        // Y鯖の長いsrcdocフレームでは起動ボタンの直下に開く。
+        const anchor = host.getBoundingClientRect();
+        dialog.style.position = 'absolute'; dialog.style.margin = '0';
+        dialog.style.top = Math.max(8, anchor.bottom + window.scrollY + 8) + 'px';
+        dialog.style.left = Math.max(8, anchor.left + window.scrollX) + 'px';
+      }
+      dialog.showModal(); try { render();
       } catch (error) { layout('ラベル名一括管理', error.message); action(bar(), '閉じる', () => dialog.close()); } });
     if (sessionStorage.getItem(pendingKey)) launch.textContent = 'ラベル名一括管理・保存結果を確認';
   })(); } else { runAutoDailyQuestScript(); }
-function runAutoDailyQuestScript() { var VERSION = "261208-v2.0.56";
-jQuery.noConflict(); q$ = jQuery;
+function runAutoDailyQuestScript() { var VERSION = UNIFIED_VERSION;
+var q$ = jQuery;
 // 自動デュエル部分は5zen氏のコードを取り込み。
 var g_options = {}; var OPT_FAME_ONLY = 'fameOnly';  var OPT_QUEST_01	= 'dqu01';  var OPT_QUEST_02	= 'dqu02';  var OPT_RECEIVE_01	= 'dre01';  var OPT_RECEIVE_02	= 'dre02';  var OPT_RECEIVE_03	= 'dre03';  var OPT_FEATURE_02	= 'dfe02';  var OPT_FEATURE_03	= 'dfe03';  var OPT_FEATURE_04	= 'dfe04';  var OPT_FEATURE_05	= 'dfe05';  var OPT_FEATURE_06	= 'dfe06';  var OPT_FEATURE_07	= 'dfe07';
 var HOST		= location.hostname; var SERVER		= HOST.split('.')[0]+'> '; var SERVER_BASE = location.origin;
-var PGNAME		= "_bro3_auto_daily_quest_20150607_"; var SERVER_NAME = location.hostname.match(/^(.*)\.3gokushi/)[1];
+var PGNAME		= "_bro3_auto_daily_quest_20150607_"; var SERVER_NAME = location.hostname.replace(/\.(?:3gokushi\.jp|mbga-platform\.jp)$/i, "");
 var SAVENAME = SERVER_NAME + "_bro3_auto_daily_quest_20230701_"; var ID_DONATE	= 254; var ID_DUEL		= 255;
 var ID_SHOGATSU = 2114; var DONATE_SHOGATSU_RICE = 0; var ID_TRAINING_TICKET			= 11101;
 var ID_TRAINING_COMPOSE			= 11201; var ID_TRAINING_LAN				= 11301; var ID_TRAINING_CAPTURE			= 11401;
@@ -311,7 +517,7 @@ async function refreshYorozuCount() { if (dailyPageStopped || dailyRunStarted ||
 	try { var html = await dailyAjax({ url: yorozuPath, dataType: 'html', cache: false, timeout: 15000 });
 		if (!dailyPageStopped && !dailyRunStarted) { updateYorozuCount(readYorozuCount(parseDailyHtml(html), null)); }
 	} catch (error) { if (!dailyPageStopped) dailyLog('ヨロズダスの残り回数表示を取得できませんでした'); } }
-function yorozuStatus(message) { var node = document.getElementById("daily-yorozu-status"); if (!node) { node = document.createElement("div"); node.id = "daily-yorozu-status"; node.style.cssText = "color:white;background:#333;padding:3px"; (document.getElementById("Auto_Daily_Quest")?.parentElement || document.body).appendChild(node); } node.textContent = "ヨロズ v2.0.56：" + message; dailyLog(node.textContent); }
+function yorozuStatus(message) { var node = document.getElementById("daily-yorozu-status"); if (!node) { node = document.createElement("div"); node.id = "daily-yorozu-status"; node.style.cssText = "color:white;background:#333;padding:3px"; (document.getElementById("Auto_Daily_Quest")?.parentElement || document.body).appendChild(node); } node.textContent = "ヨロズ " + VERSION + "：" + message; dailyLog(node.textContent); }
 var yorozuTask = null, yorozuTimer = null, yorozuRequested = false;
 function yorozudas(callback) { if (!yorozuTask) clearTimeout(yorozuTimer); yorozuStatus(dailyPageStopped ? "画面移動により停止中" : "実行要求");
  if (yorozuTask) { yorozuRequested = true; return yorozuTask.then(function(done) { if (done && !dailyPageStopped && callback) callback(); }); }
@@ -846,11 +1052,20 @@ function openSettingBox() { closeSettingBox(); loadSettings();
 		log.focus();
 		log.select(); });
 	ButtonBox.appendChild(diagnosticButton);
-	var labelLink = d.createElement('a');
-	labelLink.href = '/card/tab_edit.php';
+	var labelLink = d.createElement(isY ? 'button' : 'a');
 	labelLink.textContent = 'ラベル名一括管理';
-	labelLink.target = '_blank';
-	labelLink.rel = 'noopener';
+	if (isY) {
+		labelLink.type = 'button';
+		labelLink.addEventListener('click', function(event) {
+			event.preventDefault();
+			stopDailyRequests();
+			location.assign('/card/tab_edit.php');
+		});
+	} else {
+		labelLink.href = '/card/tab_edit.php';
+		labelLink.target = '_blank';
+		labelLink.rel = 'noopener';
+	}
 	labelLink.style.marginLeft = '8px';
 	ButtonBox.appendChild(labelLink); }
 function closeSettingBox() { q$('#ADContainer').remove(); }
@@ -874,8 +1089,13 @@ function acceptedFameQuestIds(page) {
 		return active && reward && hasFameReward(reward.textContent) ? [active[1]] : []; }); }
 var fameCancellationRunning = false;
 async function cancelAcceptedFameQuests() {
-	if (fameCancellationRunning || !window.confirm('受注済みの名声クエストを解除しますか？\n解除結果が表示されるまで、画面移動や再読み込みをしないでください。')) return;
+	if (fameCancellationRunning || g_options[OPT_FAME_ONLY]) return;
 	fameCancellationRunning = true;
+	var approved, question = '受注済みの名声クエストを解除しますか？\n解除結果が表示されるまで、画面移動や再読み込みをしないでください。';
+	try {
+		approved = isY ? await new Promise(function(resolve) { window.confirm(question, resolve); }) : window.confirm(question);
+	} catch (error) { fameCancellationRunning = false; dailyLog('解除確認を開けません：' + error.message); return; }
+	if (!approved || (isY && dailyPageStopped) || g_options[OPT_FAME_ONLY]) { fameCancellationRunning = false; return; }
 	var status = document.createElement('div');
 	status.setAttribute('role', 'status');
 	status.textContent = '受注済みの名声クエストを確認中。解除結果が表示されるまで、画面移動や再読み込みをしないでください。';
@@ -884,10 +1104,20 @@ async function cancelAcceptedFameQuests() {
 	var controller = new AbortController();
 	function abort() { controller.abort(); }
 	window.addEventListener('pagehide', abort, { once: true });
-	async function request(url) { var response = await fetch(url, { credentials: 'same-origin', cache: 'no-store',
-			signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
-		if (!response.ok) throw new Error('HTTP ' + response.status);
-		return response.text(); }
+	async function request(url) {
+		if (controller.signal.aborted) throw new Error('解除を中止しました');
+		if (!isY) {
+			var response = await fetch(url, { credentials: 'same-origin', cache: 'no-store',
+				signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
+			if (!response.ok) throw new Error('HTTP ' + response.status);
+			return response.text();
+		}
+		var request = q$.ajax({ url: new URL(url, location.href).href, method: 'GET', dataType: 'text', timeout: 15000 });
+		function cancel() { request.abort(); }
+		controller.signal.addEventListener('abort', cancel, { once: true });
+		try { return await request; }
+		finally { controller.signal.removeEventListener('abort', cancel); }
+	}
 	var list = '/quest/index.php?list=1&mode=0&quest_type=0&selected_tab=1&filter_reward=-1&p=';
 	async function scan() { var entries = new Map();
 		var seen = new Set();
@@ -903,17 +1133,8 @@ async function cancelAcceptedFameQuests() {
 	try { var targets = await scan();
 		dailyLog('名声クエスト解除 v2.0.37：対象 ' + targets.size + '件');
 		for (var [id, url] of targets) { if (controller.signal.aborted || g_options[OPT_FAME_ONLY]) return;
-			var frame = document.createElement('iframe');
-			frame.title = '名声クエスト解除';
-			frame.style.cssText = 'position:fixed;inset:8vh 5vw;width:90vw;height:84vh;z-index:2147483647;background:white;border:2px solid #333';
-			try { await new Promise(function(resolve, reject) { var timeout = setTimeout(function() {
-						reject(new Error('解除用のクエスト一覧が読み込まれませんでした'));
-					}, 15000);
-					frame.addEventListener('load', function() { clearTimeout(timeout);
-						resolve();
-					}, { once: true });
-					frame.src = url;
-					document.body.appendChild(frame); });
+			var frame;
+			try { frame = await loadCancellationFrame(url, controller.signal);
 				if (controller.signal.aborted || g_options[OPT_FAME_ONLY]) return;
 				var questPage = frame.contentDocument;
 				if (!questPage || !questPage.querySelector('#questB3_table')) {
@@ -936,7 +1157,7 @@ async function cancelAcceptedFameQuests() {
 						break; } }
 				if (!confirmed && !controller.signal.aborted) { dailyLog('キャンセル操作後も受注中：ID ' + id);
 					break; }
-			} finally { frame.remove(); } }
+			} finally { if (frame) frame.remove(); } }
 		if (controller.signal.aborted || g_options[OPT_FAME_ONLY]) return;
 		var remaining = targets.size ? await scan() : new Map();
 		if (controller.signal.aborted) return;
@@ -1005,3 +1226,10 @@ function ccreateCheckBox(container, key, text, title)
 	return dv; }
 function forIntAsBool(value) { return Boolean(parseInt(value, 10)); }
 function array_merge(dest, src) { Array.prototype.push.apply(dest, src); } }
+
+    }
+})();
+
+
+
+75
